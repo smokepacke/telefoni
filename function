@@ -1,0 +1,36 @@
+CREATE FUNCTION count_expensive_purchases(p_amount INTEGER)
+RETURNS INTEGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_count INTEGER;
+BEGIN
+    SELECT COUNT(*)
+    INTO v_count
+    FROM purchases
+    WHERE amount_purchase > p_amount;
+
+    RETURN v_count;
+END;
+$$;
+
+
+CREATE FUNCTION count_purchases_by_date(p_date DATE)
+RETURNS INTEGER
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_count INTEGER;
+BEGIN
+    SELECT COUNT(*)
+    INTO v_count
+    FROM purchases
+    WHERE date_purchase = p_date;
+
+    RETURN v_count;
+END;
+$$;
+
+SELECT count_expensive_purchases(150000);
+
+SELECT count_purchases_by_date('2026-11-01')
