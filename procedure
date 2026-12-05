@@ -1,0 +1,33 @@
+CREATE TABLE stata(
+ date_stat DATE,
+ avg_stat INTEGER,
+ amt_stat INTEGER,
+ max_stat INTEGER,
+ min_stat INTEGER
+);
+
+CREATE PROCEDURE calculate_stat()
+LANGUAGE plpgsql
+AS $$
+BEGIN
+  INSERT INTO stata(
+    date_stat,
+    avg_stat,
+    amt_stat,
+    max_stat,
+    min_stat
+  )
+  SELECT
+      CURRENT_DATE,
+      AVG(amount_purchase),
+      SUM(amount_purchase),
+      MAX(amount_purchase),
+      MIN(amount_purchase)
+  FROM
+      purchases;
+END;
+$$;
+
+CALL calculate_stat();
+
+SELECT * FROM stata;
