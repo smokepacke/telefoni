@@ -1,0 +1,117 @@
+CREATE TABLE sales (
+    id        integer,
+    date_str  varchar(20),
+    city      varchar(50),
+    drink     varchar(50),
+    price_str varchar(20),
+    qty       integer
+);
+
+copy sales (id, date_str, city, drink, price_str, qty)
+FROM 'C:\Users\Олег\OneDrive\Рабочий стол\sales.csv'
+WITH (FORMAT csv, HEADER true, DELIMITER ',', ENCODING 'UTF8');
+
+COMMIT;
+
+SELECT
+    SUM(CASE WHEN date_str IS NULL OR date_str = '' THEN 1 ELSE 0 END)  AS no_date,
+    SUM(CASE WHEN city     IS NULL OR city     = '' THEN 1 ELSE 0 END)  AS no_city,
+    SUM(CASE WHEN price_str IS NULL OR price_str = '' THEN 1 ELSE 0 END) AS no_price
+FROM sales;
+
+
+SELECT id,
+       COALESCE(NULLIF(city,''), 'Не указан') AS city,
+       COALESCE(NULLIF(price_str,''), 'Нет данных') AS price
+FROM sales;
+
+
+SELECT id, date_str, city, drink, price_str, qty, COUNT(*) AS cnt
+FROM sales
+GROUP BY id, date_str, city, drink, price_str, qty
+HAVING COUNT(*) > 1;
+
+UPDATE sales SET city = 'Москва'
+WHERE LOWER(TRIM(city)) IN ('москва', 'moscow');
+
+UPDATE sales SET city = 'Санкт-Петербург'
+WHERE LOWER(TRIM(city)) IN ('спб', 'spb', 'sankt-peterburg');
+
+UPDATE sales SET drink = TRIM(drink);
+
+CREATE TABLE tmp AS
+SELECT DISTINCT ON (id, date_str, city, drink, price_str, qty) *
+FROM sales;
+
+TRUNCATE TABLE sales;
+INSERT INTO sales SELECT * FROM tmp;
+DROP TABLE tmp;
+
+ALTER TABLE sales ADD COLUMN price NUMERIC(10,2);
+
+UPDATE sales
+SET price = CAST(REPLACE(price_str, ' руб.', '') AS NUMERIC)
+WHERE price_str IS NOT NULL AND price_str <> '';
+
+ALTER TABLE sales ADD COLUMN sale_date DATE;
+
+UPDATE sales
+SET sale_date = CASE
+    WHEN date_str LIKE '%-%' THEN TO_DATE(date_str, 'YYYY-MM-DD')
+    WHEN date_str LIKE '%.%' THEN TO_DATE(date_str, 'DD.MM.YYYY')
+END
+WHERE date_str IS NOT NULL AND date_str <> '';
+
+SELECT
+    AVG(price)    AS среднее,
+    STDDEV(price) AS станд_отклонение,
+    MIN(price)    AS минимум,
+    MAX(price)    AS максимум,
+    COUNT(*)      AS кол_во
+FROM sales WHERE price IS NOT NULL;
+
+SELECT PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY price) AS медиана
+FROM sales WHERE price IS NOT NULL;
+
+SELECT drink, COUNT(*) AS cnt
+FROM sales GROUP BY drink
+ORDER BY cnt DESC LIMIT 1;
+
+SELECT price,
+       NTILE(4) OVER (ORDER BY price) AS quartile
+FROM sales WHERE price IS NOT NULL;
+
+SELECT
+    city,
+    SUM(price * qty) AS revenue,
+    DENSE_RANK() OVER (ORDER BY SUM(price * qty) DESC) AS rank_num
+FROM sales
+GROUP BY city;
+
+SELECT
+    id, drink,
+    price * qty AS revenue,
+    NTILE(4) OVER (ORDER BY price * qty DESC) AS group_num
+FROM sales;
+
+SELECT
+    sale_date, drink,
+    price * qty AS revenue,
+    LAG(price * qty) OVER (ORDER BY sale_date) AS prev_revenue,
+    (price * qty) - LAG(price * qty) OVER (ORDER BY sale_date) AS diff
+FROM sales
+WHERE sale_date IS NOT NULL;
+
+SELECT
+    sale_date, price,
+    AVG(price) OVER (
+        ORDER BY sale_date
+        ROWS BETWEEN 2 PRECEDING AND CURRENT ROW
+    ) AS moving_avg_3,
+    SUM(price * qty) OVER (
+        ORDER BY sale_date
+        ROWS UNBOUNDED PRECEDING
+    ) AS cumulative_revenue
+FROM sales
+WHERE sale_date IS NOT NULL AND price IS NOT NULL
+ORDER BY sale_date;
